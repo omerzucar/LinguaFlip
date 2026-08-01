@@ -21,8 +21,8 @@ else:
 
 
 def next_card():
-    global current_card, flip_timer
-    window.after_cancel(flip_timer)
+    global current_card
+
 
     if len(to_learn) == 0:
         messagebox.showinfo(title="Congratulations!", message="You have done all words in the list!")
@@ -33,25 +33,30 @@ def next_card():
     canvas.itemconfig(card_word, text=current_card["English"], fill="black")
     canvas.itemconfig(card_background, image=card_front_image)
 
-    flip_timer = window.after(3000, func=flip_card)
 
-
-def flip_card():
+def flip_card(event=None):
     canvas.itemconfig(card_title, text="Turkish", fill="white")
     canvas.itemconfig(card_word, text=current_card["Turkish"], fill="white")
     canvas.itemconfig(card_background, image=card_back_image)
 
 
 def is_known():
-    to_learn.remove(current_card)
+    if len(to_learn) == 0:
+        return
 
-    data = pandas.DataFrame(to_learn)
-    data.to_csv(current_file, index=False)
+    if current_card in to_learn:
+        to_learn.remove(current_card)
+
+        data = pandas.DataFrame(to_learn)
+        data.to_csv(current_file, index=False)
 
     next_card()
 
 
 def is_unknown():
+    if len(to_learn) == 0:
+        return
+
     if current_file == "data/words_to_learn.csv":
         folder_path = "data/unknowns.csv"
         is_there_folder = os.path.exists(folder_path)
@@ -67,7 +72,6 @@ def is_unknown():
 
     next_card()
 
-
 def load_unknowns():
     global to_learn, current_file
     try:
@@ -75,19 +79,21 @@ def load_unknowns():
     except (FileNotFoundError, pandas.errors.EmptyDataError):
         messagebox.showinfo(title="Info", message="No words you don't know yet have been saved!")
     else:
-        to_learn = data.to_dict(orient="records")
-        current_file = "data/unknowns.csv"
-        next_card()
-        messagebox.showinfo(title="Congratulations", message="Switched to the deck of words you don't know!")
+        new_list = data.to_dict(orient="records")
 
+        if len(new_list) == 0:
+            messagebox.showinfo(title="Info", message="Your unknowns list is currently empty!")
+        else:
+            to_learn = new_list
+            current_file = "data/unknowns.csv"
+            next_card()
+            messagebox.showinfo(title="Congratulations", message="Switched to the deck of words you don't know!")
 
 # User Interface
 window = Tk()
 window.title("LinguaFlip")
 window.resizable(width=False, height=False)
 window.config(padx=50, pady=50, bg=BACKGROUND_COLOR)
-
-flip_timer = window.after(3000, func=flip_card)
 
 canvas = Canvas(window, width=800, height=526)
 card_front_image = PhotoImage(file="card_front.png")
@@ -97,6 +103,8 @@ card_title = canvas.create_text(400, 150, text="Title", font=("Arial", 40, "ital
 card_word = canvas.create_text(400, 263, text="word", font=("Arial", 60, "bold"))
 canvas.config(bg=BACKGROUND_COLOR, highlightthickness=0)
 canvas.grid(row=0, column=0, columnspan=2)
+
+canvas.bind("<Button-1>", flip_card)
 
 cross_image = PhotoImage(file="wrong.png")
 unknown_button = Button(image=cross_image, highlightthickness=0, command=is_unknown)
